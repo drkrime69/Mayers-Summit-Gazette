@@ -46,11 +46,10 @@ jobs:
           fi
       - if: steps.gate.outputs.edition != '' && steps.gate.outputs.edition != 'deploy-only'
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           EDITION: ${{ steps.gate.outputs.edition }}
         run: |
-          if [ -z "$OPENAI_API_KEY" ]; then echo "::error::OPENAI_API_KEY repository secret is missing"; exit 1; fi
           python -m py_compile publish.py
+          python -m unittest test_publish
           python publish.py
           git config user.name "Gazette Publisher"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
