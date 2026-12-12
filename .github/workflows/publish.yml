@@ -1,5 +1,8 @@
 name: Publish Gazette
 on:
+  push:
+    branches: [main]
+    paths: [publish.py, test_publish.py, '.github/workflows/publish.yml']
   schedule:
     - cron: '0 12 * * *'
     - cron: '0 13 * * *'
@@ -35,7 +38,9 @@ jobs:
         run: |
           offset=$(TZ=America/New_York date +%z)
           echo "Schedule: $SCHEDULE; Eastern offset: $offset"
-          if [ "$EVENT" = workflow_dispatch ]; then
+          if [ "$EVENT" = push ]; then
+            echo "edition=deploy-only" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = workflow_dispatch ]; then
             echo "edition=$EDITION" >> "$GITHUB_OUTPUT"
           elif { [ "$SCHEDULE" = "0 13 * * *" ] && [ "$offset" = -0500 ]; } || { [ "$SCHEDULE" = "0 12 * * *" ] && [ "$offset" = -0400 ]; }; then
             echo "edition=morning" >> "$GITHUB_OUTPUT"
@@ -44,12 +49,13 @@ jobs:
           else
             echo "Not the applicable seasonal schedule; no publication expected."
           fi
+      - name: Offline regression tests
+        run: python -m unittest -v test_publish
       - if: steps.gate.outputs.edition != '' && steps.gate.outputs.edition != 'deploy-only'
         env:
           EDITION: ${{ steps.gate.outputs.edition }}
         run: |
           python -m py_compile publish.py
-          python -m unittest test_publish
           python publish.py
           git config user.name "Gazette Publisher"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
