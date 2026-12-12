@@ -37,9 +37,9 @@ jobs:
           echo "Schedule: $SCHEDULE; Eastern offset: $offset"
           if [ "$EVENT" = workflow_dispatch ]; then
             echo "edition=$EDITION" >> "$GITHUB_OUTPUT"
-          elif [ "$SCHEDULE" = "0 13 * * *" ] && [ "$offset" = -0500 ] || [ "$SCHEDULE" = "0 12 * * *" ] && [ "$offset" = -0400 ]; then
+          elif { [ "$SCHEDULE" = "0 13 * * *" ] && [ "$offset" = -0500 ]; } || { [ "$SCHEDULE" = "0 12 * * *" ] && [ "$offset" = -0400 ]; }; then
             echo "edition=morning" >> "$GITHUB_OUTPUT"
-          elif [ "$SCHEDULE" = "0 22 * * *" ] && [ "$offset" = -0500 ] || [ "$SCHEDULE" = "0 21 * * *" ] && [ "$offset" = -0400 ]; then
+          elif { [ "$SCHEDULE" = "0 22 * * *" ] && [ "$offset" = -0500 ]; } || { [ "$SCHEDULE" = "0 21 * * *" ] && [ "$offset" = -0400 ]; }; then
             echo "edition=evening" >> "$GITHUB_OUTPUT"
           else
             echo "Not the applicable seasonal schedule; no publication expected."
