@@ -1,13 +1,16 @@
 name: Publish Gazette
 on:
   schedule:
-    - cron: '0 12,13,21,22 * * *'
+    - cron: '0 12 * * *'
+    - cron: '0 13 * * *'
+    - cron: '0 21 * * *'
+    - cron: '0 22 * * *'
   workflow_dispatch:
     inputs:
       edition:
         description: Edition to publish
         type: choice
-        options: [morning, evening]
+        options: [morning, evening, deploy-only]
         default: morning
 permissions:
   contents: write
@@ -30,26 +33,32 @@ jobs:
           EDITION: ${{ inputs.edition }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
-          hour=$(TZ=America/New_York date +%H)
+          offset=$(TZ=America/New_York date +%z)
+          echo "Schedule: $SCHEDULE; Eastern offset: $offset"
           if [ "$EVENT" = workflow_dispatch ]; then
             echo "edition=$EDITION" >> "$GITHUB_OUTPUT"
-          elif [ "$hour" = 08 ]; then
+          elif [ "$SCHEDULE" = "0 13 * * *" ] && [ "$offset" = -0500 ] || [ "$SCHEDULE" = "0 12 * * *" ] && [ "$offset" = -0400 ]; then
             echo "edition=morning" >> "$GITHUB_OUTPUT"
-          elif [ "$hour" = 17 ]; then
+          elif [ "$SCHEDULE" = "0 22 * * *" ] && [ "$offset" = -0500 ] || [ "$SCHEDULE" = "0 21 * * *" ] && [ "$offset" = -0400 ]; then
             echo "edition=evening" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the applicable seasonal schedule; no publication expected."
           fi
-      - if: steps.gate.outputs.edition != ''
+      - if: steps.gate.outputs.edition != '' && steps.gate.outputs.edition != 'deploy-only'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           EDITION: ${{ steps.gate.outputs.edition }}
         run: |
+          if [ -z "$OPENAI_API_KEY" ]; then echo "::error::OPENAI_API_KEY repository secret is missing"; exit 1; fi
           python -m py_compile publish.py
           python publish.py
           git config user.name "Gazette Publisher"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs
-          git commit -m "Publish Gazette edition"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Gazette edition"
+            git push
+          fi
       - if: steps.gate.outputs.edition != ''
         uses: actions/configure-pages@v5
       - if: steps.gate.outputs.edition != ''
