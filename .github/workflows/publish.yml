@@ -2,7 +2,7 @@ name: Publish Gazette
 on:
   push:
     branches: [main]
-    paths: [publish.py, test_publish.py, '.github/workflows/publish.yml']
+    paths: [publish.py, test_publish.py, 'docs/style.css', 'docs/editorial.html', '.github/workflows/publish.yml']
   schedule:
     - cron: '0 12 * * *'
     - cron: '0 13 * * *'
@@ -54,6 +54,8 @@ jobs:
       - if: steps.gate.outputs.edition != '' && steps.gate.outputs.edition != 'deploy-only'
         env:
           EDITION: ${{ steps.gate.outputs.edition }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_FREE_ONLY: ${{ vars.GEMINI_FREE_ONLY }}
         run: |
           python -m py_compile publish.py
           python publish.py
