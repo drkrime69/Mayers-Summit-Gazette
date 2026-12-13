@@ -92,7 +92,9 @@ class GeminiTests(unittest.TestCase):
             request=urlopen.call_args.args[0]
             self.assertTrue(request.full_url.endswith(f"/{GEMINI_MODEL}:generateContent"))
             self.assertNotIn("fixture-key",request.full_url)
+            config=json.loads(request.data)["generationConfig"]
             self.assertNotIn("tools",json.loads(request.data))
+            self.assertEqual(config["responseJsonSchema"]["required"],["summaries"])
             self.assertEqual(request.get_header("X-goog-api-key"),"fixture-key")
 
     def test_free_only_missing_key_and_no_evidence_skip_network(self):
@@ -119,3 +121,25 @@ class GeminiTests(unittest.TestCase):
             with patch.dict(os.environ,self.env,clear=True), \
                     patch("publish.urllib.request.urlopen",**kwargs),contextlib.redirect_stdout(io.StringIO()):
                 self.assertNotIn("summary",enrich(self.stories)[0])
+
+    def test_reads_text_parts_and_ignores_thoughts(self):
+        reply={"candidates":[{"finishReason":"STOP","content":{"parts":[
+            {"text":"private reasoning","thought":True},
+            {"text":'{"summaries":{"0":'},
+            {"text":'"The library added Saturday hours."}}'}]}}]}
+        with patch.dict(os.environ,self.env,clear=True), \
+                patch("publish.urllib.request.urlopen",return_value=io.BytesIO(json.dumps(reply).encode())):
+            self.assertEqual(enrich(self.stories)[0]["summary"],"The library added Saturday hours.")
+
+    def test_block_and_truncation_produce_only_safe_labels(self):
+        for reply,label in [
+            ({"candidates":[{"finishReason":"MAX_TOKENS"}]},"output truncated"),
+            ({"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"private text"}},"safety filter"),
+        ]:
+            log=io.StringIO()
+            with patch.dict(os.environ,self.env,clear=True), \
+                    patch("publish.urllib.request.urlopen",return_value=io.BytesIO(json.dumps(reply).encode())), \
+                    contextlib.redirect_stdout(log):
+                self.assertNotIn("summary",enrich(self.stories)[0])
+            self.assertIn(label,log.getvalue())
+            self.assertNotIn("private text",log.getvalue())
