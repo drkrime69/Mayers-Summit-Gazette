@@ -4,10 +4,14 @@ on:
     branches: [main]
     paths: [publish.py, test_publish.py, 'docs/style.css', 'docs/editorial.html', '.github/workflows/publish.yml']
   schedule:
-    - cron: '0 12 * * *'
-    - cron: '0 13 * * *'
-    - cron: '0 21 * * *'
-    - cron: '0 22 * * *'
+    - cron: '0 8 * * *'
+      timezone: America/New_York
+    - cron: '13 8 * * *'
+      timezone: America/New_York
+    - cron: '0 17 * * *'
+      timezone: America/New_York
+    - cron: '13 17 * * *'
+      timezone: America/New_York
   workflow_dispatch:
     inputs:
       edition:
@@ -24,36 +28,28 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - id: gate
         env:
           EVENT: ${{ github.event_name }}
           EDITION: ${{ inputs.edition }}
           SCHEDULE: ${{ github.event.schedule }}
-        run: |
-          offset=$(TZ=America/New_York date +%z)
-          echo "Schedule: $SCHEDULE; Eastern offset: $offset"
-          if [ "$EVENT" = push ]; then
-            echo "edition=deploy-only" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" = workflow_dispatch ]; then
-            echo "edition=$EDITION" >> "$GITHUB_OUTPUT"
-          elif { [ "$SCHEDULE" = "0 13 * * *" ] && [ "$offset" = -0500 ]; } || { [ "$SCHEDULE" = "0 12 * * *" ] && [ "$offset" = -0400 ]; }; then
-            echo "edition=morning" >> "$GITHUB_OUTPUT"
-          elif { [ "$SCHEDULE" = "0 22 * * *" ] && [ "$offset" = -0500 ]; } || { [ "$SCHEDULE" = "0 21 * * *" ] && [ "$offset" = -0400 ]; }; then
-            echo "edition=evening" >> "$GITHUB_OUTPUT"
-          else
-            echo "Not the applicable seasonal schedule; no publication expected."
-          fi
+        run: python publish.py --github-gate
       - name: Offline regression tests
         run: python -m unittest -v test_publish
-      - if: steps.gate.outputs.edition != '' && steps.gate.outputs.edition != 'deploy-only'
+      - id: generate
+        if: steps.gate.outputs.edition != '' && steps.gate.outputs.edition != 'deploy-only'
         env:
           EDITION: ${{ steps.gate.outputs.edition }}
+          GAZETTE_RUN_DATE: ${{ steps.gate.outputs.run_date }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_FREE_ONLY: ${{ vars.GEMINI_FREE_ONLY }}
         run: |
@@ -65,13 +61,14 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Publish Gazette edition"
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.gate.outputs.edition != ''
+      - if: steps.gate.outputs.edition == 'deploy-only' || steps.generate.outputs.changed == 'true'
         uses: actions/configure-pages@v5
-      - if: steps.gate.outputs.edition != ''
+      - if: steps.gate.outputs.edition == 'deploy-only' || steps.generate.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
-      - if: steps.gate.outputs.edition != ''
+      - if: steps.gate.outputs.edition == 'deploy-only' || steps.generate.outputs.changed == 'true'
         id: deploy
         uses: actions/deploy-pages@v4
