@@ -1,0 +1,34 @@
+name: Gazette isolated Gemini retest
+on:
+  push:
+    branches: [gazette-gemini-retest-dec13]
+    paths: ['.github/workflows/gazette-gemini-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/gazette-gemini-retest-dec13' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline regressions
+        run: python -m unittest -v test_publish
+      - name: Check configured Gemini model with one synthetic story
+        env:
+          GEMINI_FREE_ONLY: ${{ vars.GEMINI_FREE_ONLY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python - <<'PY'
+          from publish import enrich
+          fixture = [{
+              "headline": "Sampleville library adds Saturday hours",
+              "source": "Synthetic test fixture",
+              "evidence": "The fictional Sampleville Library will open from 9 a.m. to noon on Saturdays starting in January.",
+          }]
+          if not enrich(fixture)[0].get("summary"):
+              raise SystemExit("No usable summary; see the safe diagnostic above.")
+          print("Gemini returned a usable summary. No files generated or published.")
+          PY
