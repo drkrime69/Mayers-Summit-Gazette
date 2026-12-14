@@ -46,11 +46,17 @@ class ScheduleTests(unittest.TestCase):
 
     def test_reject_early_or_delayed_schedule(self):
         for hour,minute,cron in [(4,31,"7 17 * * *"),(7,59,"7 8 * * *"),
-                                 (8,6,"7 8 * * *"),(10,0,"7 8 * * *"),
-                                 (19,0,"7 17 * * *"),(8,5,"0 13 * * *")]:
+                                 (8,6,"7 8 * * *"),(9,6,"7 9 * * *"),
+                                 (18,6,"7 18 * * *"),(8,5,"0 13 * * *")]:
             with self.subTest(hour=hour,minute=minute,cron=cron):
                 self.assertIsNone(choose_edition("schedule",cron,None,
                     dt.datetime(2026,12,13,hour,minute,tzinfo=TZ)))
+
+    def test_backup_and_late_triggers(self):
+        for cron, edition, hour, minute in [("37 8 * * *","morning",8,37),("7 9 * * *","morning",9,7),("37 17 * * *","evening",17,37),("7 18 * * *","evening",18,7),("7 17 * * *","evening",23,59),("7 8 * * *","morning",20,0)]:
+            with self.subTest(cron=cron):
+                self.assertEqual(choose_edition("schedule",cron,None,dt.datetime(2026,12,14,hour,minute,tzinfo=TZ)),edition)
+        self.assertIsNone(choose_edition("schedule","7 17 * * *",None,dt.datetime(2026,12,15,0,1,tzinfo=TZ)))
 
     def test_scheduled_and_manual_dispatch(self):
         now=dt.datetime(2026,12,13,8,7,tzinfo=TZ)
