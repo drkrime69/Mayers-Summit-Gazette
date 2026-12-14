@@ -38,24 +38,24 @@ class ScheduleTests(unittest.TestCase):
     def test_utc_dst_conversion_for_both_editions(self):
         UTC=dt.timezone.utc
         for month, morning, evening in [(1,13,22),(7,12,21)]:
-            for cron, hour, edition in [("0 8 * * *",morning,"morning"),
-                                        ("0 17 * * *",evening,"evening")]:
+            for cron, hour, edition in [("7 8 * * *",morning,"morning"),
+                                        ("7 17 * * *",evening,"evening")]:
                 with self.subTest(month=month,edition=edition):
                     self.assertEqual(choose_edition("schedule",cron,None,
-                        dt.datetime(2026,month,13,hour,tzinfo=UTC)),edition)
+                        dt.datetime(2026,month,13,hour,7,tzinfo=UTC)),edition)
 
     def test_reject_early_or_delayed_schedule(self):
-        for hour,minute,cron in [(4,31,"0 17 * * *"),(7,59,"0 8 * * *"),
-                                 (8,12,"13 8 * * *"),(10,0,"0 8 * * *"),
-                                 (19,0,"13 17 * * *"),(8,5,"0 13 * * *")]:
+        for hour,minute,cron in [(4,31,"7 17 * * *"),(7,59,"7 8 * * *"),
+                                 (8,6,"7 8 * * *"),(10,0,"7 8 * * *"),
+                                 (19,0,"7 17 * * *"),(8,5,"0 13 * * *")]:
             with self.subTest(hour=hour,minute=minute,cron=cron):
                 self.assertIsNone(choose_edition("schedule",cron,None,
                     dt.datetime(2026,12,13,hour,minute,tzinfo=TZ)))
 
-    def test_backups_and_manual_dispatch(self):
-        now=dt.datetime(2026,12,13,8,13,tzinfo=TZ)
-        self.assertEqual(choose_edition("schedule","13 8 * * *",None,now),"morning")
-        self.assertEqual(choose_edition("schedule","13 17 * * *",None,now.replace(hour=17)),"evening")
+    def test_scheduled_and_manual_dispatch(self):
+        now=dt.datetime(2026,12,13,8,7,tzinfo=TZ)
+        self.assertEqual(choose_edition("schedule","7 8 * * *",None,now),"morning")
+        self.assertEqual(choose_edition("schedule","7 17 * * *",None,now.replace(hour=17)),"evening")
         for edition in ("morning","evening","deploy-only"):
             self.assertEqual(choose_edition("workflow_dispatch",None,edition,now),edition)
         self.assertIsNone(choose_edition("workflow_dispatch",None,"unknown",now))

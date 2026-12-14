@@ -11,10 +11,8 @@ from difflib import SequenceMatcher
 TZ=ZoneInfo("America/New_York")
 GEMINI_MODEL="gemini-3.5-flash-lite"
 SCHEDULE_WINDOWS={
-    "0 8 * * *": ("morning", 8, 0),
-    "13 8 * * *": ("morning", 8, 13),
-    "0 17 * * *": ("evening", 17, 0),
-    "13 17 * * *": ("evening", 17, 13),
+    "7 8 * * *": ("morning", 8, 7),
+    "7 17 * * *": ("evening", 17, 7),
 }
 
 

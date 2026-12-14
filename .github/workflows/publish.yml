@@ -4,13 +4,9 @@ on:
     branches: [main]
     paths: [publish.py, test_publish.py, 'docs/style.css', 'docs/editorial.html', '.github/workflows/publish.yml']
   schedule:
-    - cron: '0 8 * * *'
+    - cron: '7 8 * * *'
       timezone: America/New_York
-    - cron: '13 8 * * *'
-      timezone: America/New_York
-    - cron: '0 17 * * *'
-      timezone: America/New_York
-    - cron: '13 17 * * *'
+    - cron: '7 17 * * *'
       timezone: America/New_York
   workflow_dispatch:
     inputs:
