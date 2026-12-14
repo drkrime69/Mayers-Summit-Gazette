@@ -12,7 +12,11 @@ TZ=ZoneInfo("America/New_York")
 GEMINI_MODEL="gemini-3.5-flash-lite"
 SCHEDULE_WINDOWS={
     "7 8 * * *": ("morning", 8, 7),
+    "37 8 * * *": ("morning", 8, 37),
+    "7 9 * * *": ("morning", 9, 7),
     "7 17 * * *": ("evening", 17, 7),
+    "37 17 * * *": ("evening", 17, 37),
+    "7 18 * * *": ("evening", 18, 7),
 }
 
 
@@ -25,7 +29,7 @@ def choose_edition(event, schedule, manual, now):
         return None
     edition, hour, minute=SCHEDULE_WINDOWS[schedule]
     eastern=now.astimezone(TZ)
-    if hour*60+minute <= eastern.hour*60+eastern.minute < (hour+2)*60:
+    if hour*60+minute <= eastern.hour*60+eastern.minute < 24*60:
         return edition
     return None
 
@@ -33,6 +37,7 @@ def choose_edition(event, schedule, manual, now):
 def github_gate():
     now=dt.datetime.now(TZ)
     edition=choose_edition(os.getenv("EVENT"),os.getenv("SCHEDULE"),os.getenv("EDITION"),now)
+    print(f"Gate: event={os.getenv('EVENT')} schedule={os.getenv('SCHEDULE')} Eastern={now.isoformat()} edition={edition}",flush=True)
     if not edition:
         print("No edition selected: outside the scheduled Eastern time window or unsupported event.")
         return
@@ -190,7 +195,10 @@ def main():
     edition=os.getenv("EDITION") or ("morning" if now.hour<14 else "evening")
     if edition not in ("morning","evening"): raise ValueError("Invalid edition")
     root=pathlib.Path("docs")
-    if (root/"archives"/f"{now.date()}-{edition}.html").exists(): return
+    if (root/"archives"/f"{now.date()}-{edition}.html").exists():
+        print(f"Edition {now.date()} {edition} already archived; skipping feeds and Gemini.",flush=True)
+        return
+    print(f"Generating {now.date()} {edition}",flush=True)
     with ThreadPoolExecutor(max_workers=6) as pool:
         items=[s for batch in pool.map(lambda feed:fetch(feed,now),FEEDS) for s in batch]
     publish(enrich(select(items)),now,edition,root)
