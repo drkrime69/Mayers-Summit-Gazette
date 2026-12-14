@@ -6,7 +6,15 @@ on:
   schedule:
     - cron: '7 8 * * *'
       timezone: America/New_York
+    - cron: '37 8 * * *'
+      timezone: America/New_York
+    - cron: '7 9 * * *'
+      timezone: America/New_York
     - cron: '7 17 * * *'
+      timezone: America/New_York
+    - cron: '37 17 * * *'
+      timezone: America/New_York
+    - cron: '7 18 * * *'
       timezone: America/New_York
   workflow_dispatch:
     inputs:
@@ -59,12 +67,12 @@ jobs:
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.gate.outputs.edition == 'deploy-only' || steps.generate.outputs.changed == 'true'
+      - if: steps.gate.outputs.edition != ''
         uses: actions/configure-pages@v5
-      - if: steps.gate.outputs.edition == 'deploy-only' || steps.generate.outputs.changed == 'true'
+      - if: steps.gate.outputs.edition != ''
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
-      - if: steps.gate.outputs.edition == 'deploy-only' || steps.generate.outputs.changed == 'true'
+      - if: steps.gate.outputs.edition != ''
         id: deploy
         uses: actions/deploy-pages@v4
